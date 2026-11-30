@@ -1,0 +1,8 @@
+build/
+dist/
+*.apk
+*.jar
+*.keystore
+local.properties
+.idea/
+.DS_Store
