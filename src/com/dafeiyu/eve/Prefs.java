@@ -16,8 +16,9 @@ public final class Prefs {
     public static final String KEY_FORCE_NIGHT = "force_night"; // 强制夜间玻璃
     public static final String KEY_PHRASE_LIMIT = "phrase_limit"; // 常用语字数上限，0=无限
 
-    public static final String ACTION_PING = "com.dafeiyu.xiaobuglow.PING";
-    public static final String ACTION_PONG = "com.dafeiyu.xiaobuglow.PONG";
+    public static final String ACTION_PING = "com.dafeiyu.eve.PING";
+    public static final String ACTION_PONG = "com.dafeiyu.eve.PONG";
+    public static final String ACTION_RESTART = "com.dafeiyu.eve.RESTART";
     public static final String EXTRA_HOOKS = "hooks";
     public static final String EXTRA_TIME = "time";
 

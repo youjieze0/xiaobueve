@@ -54,6 +54,9 @@ public final class MainActivity extends Activity {
     private TextView statusHooks;
     private TextView alphaValue;
     private TextView blurValue;
+    private SeekBar alphaSeek;
+    private SeekBar blurSeek;
+    private Switch nightSwitch;
     private TextView statusTip;
     private Button stopHostButton;
 
@@ -206,6 +209,40 @@ public final class MainActivity extends Activity {
             startActivity(intent);
         } catch (Throwable ignored) {
         }
+    }
+
+    private void restartIme() {
+        try {
+            Intent intent = new Intent(Prefs.ACTION_RESTART);
+            intent.setPackage(Prefs.HOST_PKG);
+            sendBroadcast(intent);
+            android.widget.Toast.makeText(this, "已通知小布输入法重启，重新弹出键盘即可",
+                    android.widget.Toast.LENGTH_SHORT).show();
+        } catch (Throwable ignored) {
+            android.widget.Toast.makeText(this, "发送重启广播失败", android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void resetDefaults() {
+        SharedPreferences.Editor editor = prefs().edit();
+        editor.putInt(Prefs.KEY_ALPHA, Prefs.DEFAULT_ALPHA);
+        editor.putInt(Prefs.KEY_BLUR, Prefs.DEFAULT_BLUR);
+        editor.putBoolean(Prefs.KEY_FORCE_NIGHT, Prefs.DEFAULT_FORCE_NIGHT);
+        editor.putInt(Prefs.KEY_PHRASE_LIMIT, Prefs.DEFAULT_PHRASE_LIMIT);
+        editor.apply();
+        if (alphaSeek != null) {
+            alphaSeek.setProgress(Prefs.DEFAULT_ALPHA);
+        }
+        if (blurSeek != null) {
+            blurSeek.setProgress(Prefs.DEFAULT_BLUR);
+        }
+        if (nightSwitch != null) {
+            nightSwitch.setChecked(Prefs.DEFAULT_FORCE_NIGHT);
+        }
+        alphaValue.setText(Prefs.DEFAULT_ALPHA + "%");
+        blurValue.setText(String.valueOf(Prefs.DEFAULT_BLUR));
+        android.widget.Toast.makeText(this, "已恢复默认，重启小布输入法后生效",
+                android.widget.Toast.LENGTH_SHORT).show();
     }
 
     private void copyHookInfo() {
@@ -385,7 +422,7 @@ public final class MainActivity extends Activity {
         alphaHeader.addView(alphaValue);
         settingCard.addView(alphaHeader, alphaHeaderLp);
 
-        SeekBar alphaSeek = new SeekBar(this);
+        alphaSeek = new SeekBar(this);
         alphaSeek.setMax(100);
         alphaSeek.setProgress(prefs().getInt(Prefs.KEY_ALPHA, Prefs.DEFAULT_ALPHA));
         alphaSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -418,7 +455,7 @@ public final class MainActivity extends Activity {
         blurHeader.addView(blurValue);
         settingCard.addView(blurHeader, blurHeaderLp);
 
-        SeekBar blurSeek = new SeekBar(this);
+        blurSeek = new SeekBar(this);
         blurSeek.setMax(200);
         blurSeek.setProgress(prefs().getInt(Prefs.KEY_BLUR, Prefs.DEFAULT_BLUR));
         blurSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -438,7 +475,7 @@ public final class MainActivity extends Activity {
         });
         settingCard.addView(blurSeek);
 
-        Switch nightSwitch = switchRow(settingCard, "强制夜间玻璃", "与系统应用里的材质键盘保持一致");
+        nightSwitch = switchRow(settingCard, "强制夜间玻璃", "与系统应用里的材质键盘保持一致");
         nightSwitch.setChecked(prefs().getBoolean(Prefs.KEY_FORCE_NIGHT, Prefs.DEFAULT_FORCE_NIGHT));
         nightSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
                 saveBoolean(Prefs.KEY_FORCE_NIGHT, isChecked));
@@ -447,6 +484,21 @@ public final class MainActivity extends Activity {
         enabledSwitch.setChecked(prefs().getBoolean(Prefs.KEY_ENABLED, Prefs.DEFAULT_ENABLED));
         enabledSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
                 saveBoolean(Prefs.KEY_ENABLED, isChecked));
+
+        Button restartButton = new Button(this);
+        restartButton.setText("重启小布输入法");
+        restartButton.setAllCaps(false);
+        restartButton.setOnClickListener(v -> restartIme());
+        LinearLayout.LayoutParams restartLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        restartLp.topMargin = dp(14);
+        settingCard.addView(restartButton, restartLp);
+
+        Button resetButton = new Button(this);
+        resetButton.setText("恢复光效默认值");
+        resetButton.setAllCaps(false);
+        resetButton.setOnClickListener(v -> resetDefaults());
+        settingCard.addView(resetButton);
 
         root.addView(settingCard, marginBottom(dp(16)));
 

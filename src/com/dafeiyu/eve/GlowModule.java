@@ -855,6 +855,15 @@ public final class GlowModule implements IXposedHookLoadPackage {
                     BroadcastReceiver receiver = new BroadcastReceiver() {
                         @Override
                         public void onReceive(Context c, Intent intent) {
+                            if (intent != null && Prefs.ACTION_RESTART.equals(intent.getAction())) {
+                                log("restart requested, killing ime process");
+                                try {
+                                    android.os.Process.killProcess(android.os.Process.myPid());
+                                } catch (Throwable t) {
+                                    log("kill process failed: " + t);
+                                }
+                                return;
+                            }
                             try {
                                 Intent pong = new Intent(Prefs.ACTION_PONG);
                                 pong.setPackage(Prefs.MODULE_PKG);
@@ -880,6 +889,7 @@ public final class GlowModule implements IXposedHookLoadPackage {
                         }
                     };
                     IntentFilter filter = new IntentFilter(Prefs.ACTION_PING);
+                    filter.addAction(Prefs.ACTION_RESTART);
                     if (Build.VERSION.SDK_INT >= 33) {
                         context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
                     } else {
