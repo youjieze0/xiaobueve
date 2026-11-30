@@ -67,7 +67,7 @@
 
 需要：
 
-- JDK 8+
+- JDK 11+（build-tools 34 的 d8 需要 JDK 11+）
 - Android SDK build-tools（`aapt2`、`d8`、`zipalign`、`apksigner`）
 - `android.jar`（platform 29+，本仓库在 platform 34 上验证）
 

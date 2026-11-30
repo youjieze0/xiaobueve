@@ -2,7 +2,7 @@
 # 构建 xiaobueve（肥鱼输入法）LSPosed 模块
 #
 # 依赖：
-#   - JDK 8+（javac / keytool / jarsigner 之一）
+#   - JDK 11+（build-tools 34 的 d8 需要 JDK 11+）
 #   - Android SDK build-tools（aapt2 / d8 / zipalign / apksigner）
 #   - android.jar（platform 29+）
 #
