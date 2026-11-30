@@ -6,3 +6,4 @@ dist/
 local.properties
 .idea/
 .DS_Store
+*.idsig
