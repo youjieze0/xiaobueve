@@ -77,6 +77,8 @@ public final class GlowModule implements IXposedHookLoadPackage {
     private static final AtomicInteger sTextChanges = new AtomicInteger();
     private static volatile int sLastTextLength = -1;
     private static final AtomicInteger sPhraseTruncSkips = new AtomicInteger();
+    private static final AtomicInteger sBlurHits = new AtomicInteger();
+    private static volatile int sLastBlurRadius = -1;
     private static volatile String s500Stack = "";
     private static volatile String sHookStatus = "";
 
@@ -282,7 +284,13 @@ public final class GlowModule implements IXposedHookLoadPackage {
                 @Override
                 protected void beforeHookedMethod(MethodHookParam param) {
                     if (param.args != null && param.args.length > 0) {
+                        try {
+                            Object old = param.args[0];
+                            sLastBlurRadius = old instanceof Integer ? (Integer) old : -1;
+                        } catch (Throwable ignored) {
+                        }
                         param.args[0] = sBlur;
+                        sBlurHits.incrementAndGet();
                     }
                 }
             });
@@ -880,6 +888,8 @@ public final class GlowModule implements IXposedHookLoadPackage {
                                         + " tc=" + sTextChanges.get()
                                         + " tl=" + sLastTextLength
                                         + " pt=" + sPhraseTruncSkips.get()
+                                        + " bh=" + sBlurHits.get()
+                                        + " br=" + sLastBlurRadius
                                         + " t500=" + s500Toasts.get());
                                 pong.putExtra("stack500", s500Stack);
                                 c.sendBroadcast(pong);
