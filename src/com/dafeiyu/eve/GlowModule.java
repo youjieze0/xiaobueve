@@ -79,6 +79,7 @@ public final class GlowModule implements IXposedHookLoadPackage {
     private static final AtomicInteger sPhraseTruncSkips = new AtomicInteger();
     private static final AtomicInteger sBlurHits = new AtomicInteger();
     private static volatile int sLastBlurRadius = -1;
+    private static final AtomicInteger sBgColorHits = new AtomicInteger();
     private static volatile String s500Stack = "";
     private static volatile String sHookStatus = "";
 
@@ -198,6 +199,7 @@ public final class GlowModule implements IXposedHookLoadPackage {
                                 }
                                 // 每个输入会话刷新一次设置，不用重启输入法
                                 reloadPrefs();
+                                loadHostPrefsIfPossible();
                                 if (sForceNight) {
                                     setTrue(finalBlurUtils, "c");
                                     setTrue(finalThemeUtil, "b");
@@ -652,6 +654,39 @@ public final class GlowModule implements IXposedHookLoadPackage {
             log("hook FAILED: truncate coroutine -> " + t);
         }
 
+        // 3.68) 按键区容器背景：把不透明底色换成和工具栏一样的半透明模糊色
+        try {
+            Class<?> resCls = XposedHelpers.findClass("android.content.res.Resources", cl);
+            XC_MethodHook colorHook = new XC_MethodHook() {
+                @Override
+                protected void afterHookedMethod(MethodHookParam param) {
+                    try {
+                        if (param.args == null || param.args.length == 0
+                                || !(param.args[0] instanceof Integer)) {
+                            return;
+                        }
+                        int id = (Integer) param.args[0];
+                        if (id == 0x7f0601ea) { // color_keyboard_bg_light
+                            param.setResult(0x990d0d0d); // 与 color_keyboard_bg_blur_dark 一致
+                            sBgColorHits.incrementAndGet();
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                }
+            };
+            XposedHelpers.findAndHookMethod(resCls, "getColor", int.class, colorHook);
+            try {
+                XposedHelpers.findAndHookMethod(resCls, "getColor", int.class,
+                        android.content.res.Resources.Theme.class, colorHook);
+            } catch (Throwable ignored) {
+            }
+            status.append("kbBg:OK ");
+            log("hook OK: keyboard bg color -> translucent");
+        } catch (Throwable t) {
+            status.append("kbBg:FAIL ");
+            log("hook FAILED: keyboard bg color -> " + t);
+        }
+
         // 3.7) 文本变化监控：确认输入到底有没有进 EditText
         try {
             Class<?> tvCls2 = XposedHelpers.findClass("android.widget.TextView", cl);
@@ -818,6 +853,34 @@ public final class GlowModule implements IXposedHookLoadPackage {
 
     // ---------------------------------------------------------------- prefs
 
+    private static void loadHostPrefsIfPossible() {
+        Context ctx = currentApplication();
+        if (ctx == null) {
+            return;
+        }
+        try {
+            android.content.SharedPreferences sp = ctx.getSharedPreferences(
+                    Prefs.HOST_PREFS, Context.MODE_PRIVATE);
+            applySettings(
+                    sp.getInt(Prefs.EXTRA_ALPHA, Prefs.DEFAULT_ALPHA),
+                    sp.getInt(Prefs.EXTRA_BLUR, Prefs.DEFAULT_BLUR),
+                    sp.getBoolean(Prefs.EXTRA_NIGHT, Prefs.DEFAULT_FORCE_NIGHT),
+                    sp.getInt(Prefs.EXTRA_PHRASE_LIMIT, Prefs.DEFAULT_PHRASE_LIMIT));
+        } catch (Throwable t) {
+            log("load host prefs failed: " + t);
+        }
+    }
+
+    private static void applySettings(int alpha, int blur, boolean night, int phraseLimit) {
+        int a = alpha < 0 ? 0 : Math.min(alpha, 100);
+        sAlpha = a / 100f;
+        sBlur = Math.max(0, Math.min(200, blur));
+        sForceNight = night;
+        sPhraseLimit = Math.max(0, phraseLimit);
+        log("settings applied: alpha=" + sAlpha + " blur=" + sBlur
+                + " night=" + sForceNight + " phrase=" + sPhraseLimit);
+    }
+
     private static void reloadPrefs() {
         try {
             XSharedPreferences p = new XSharedPreferences(Prefs.MODULE_PKG, Prefs.FILE);
@@ -860,9 +923,44 @@ public final class GlowModule implements IXposedHookLoadPackage {
                     return;
                 }
                 try {
+                    android.content.SharedPreferences sp = context.getSharedPreferences(
+                            Prefs.HOST_PREFS, Context.MODE_PRIVATE);
+                    applySettings(
+                            sp.getInt(Prefs.EXTRA_ALPHA, Prefs.DEFAULT_ALPHA),
+                            sp.getInt(Prefs.EXTRA_BLUR, Prefs.DEFAULT_BLUR),
+                            sp.getBoolean(Prefs.EXTRA_NIGHT, Prefs.DEFAULT_FORCE_NIGHT),
+                            sp.getInt(Prefs.EXTRA_PHRASE_LIMIT, Prefs.DEFAULT_PHRASE_LIMIT));
+                } catch (Throwable t) {
+                    log("load host prefs failed: " + t);
+                }
+                try {
                     BroadcastReceiver receiver = new BroadcastReceiver() {
                         @Override
                         public void onReceive(Context c, Intent intent) {
+                            if (intent != null && Prefs.ACTION_SETTINGS.equals(intent.getAction())) {
+                                try {
+                                    int alpha = intent.getIntExtra(Prefs.EXTRA_ALPHA, Prefs.DEFAULT_ALPHA);
+                                    int blur = intent.getIntExtra(Prefs.EXTRA_BLUR, Prefs.DEFAULT_BLUR);
+                                    boolean night = intent.getBooleanExtra(Prefs.EXTRA_NIGHT,
+                                            Prefs.DEFAULT_FORCE_NIGHT);
+                                    int phrase = intent.getIntExtra(Prefs.EXTRA_PHRASE_LIMIT,
+                                            Prefs.DEFAULT_PHRASE_LIMIT);
+                                    applySettings(alpha, blur, night, phrase);
+                                    if (c != null) {
+                                        android.content.SharedPreferences sp = c.getSharedPreferences(
+                                                Prefs.HOST_PREFS, Context.MODE_PRIVATE);
+                                        sp.edit()
+                                                .putInt(Prefs.EXTRA_ALPHA, alpha)
+                                                .putInt(Prefs.EXTRA_BLUR, blur)
+                                                .putBoolean(Prefs.EXTRA_NIGHT, night)
+                                                .putInt(Prefs.EXTRA_PHRASE_LIMIT, phrase)
+                                                .apply();
+                                    }
+                                } catch (Throwable t) {
+                                    log("apply settings failed: " + t);
+                                }
+                                return;
+                            }
                             if (intent != null && Prefs.ACTION_RESTART.equals(intent.getAction())) {
                                 log("restart requested, killing ime process");
                                 try {
@@ -890,6 +988,9 @@ public final class GlowModule implements IXposedHookLoadPackage {
                                         + " pt=" + sPhraseTruncSkips.get()
                                         + " bh=" + sBlurHits.get()
                                         + " br=" + sLastBlurRadius
+                                        + " bgc=" + sBgColorHits.get()
+                                        + " a=" + sAlpha
+                                        + " b=" + sBlur
                                         + " t500=" + s500Toasts.get());
                                 pong.putExtra("stack500", s500Stack);
                                 c.sendBroadcast(pong);
@@ -900,6 +1001,7 @@ public final class GlowModule implements IXposedHookLoadPackage {
                     };
                     IntentFilter filter = new IntentFilter(Prefs.ACTION_PING);
                     filter.addAction(Prefs.ACTION_RESTART);
+                    filter.addAction(Prefs.ACTION_SETTINGS);
                     if (Build.VERSION.SDK_INT >= 33) {
                         context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
                     } else {

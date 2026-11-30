@@ -211,6 +211,21 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void sendSettings() {
+        try {
+            Intent intent = new Intent(Prefs.ACTION_SETTINGS);
+            intent.setPackage(Prefs.HOST_PKG);
+            intent.putExtra(Prefs.EXTRA_ALPHA, prefs().getInt(Prefs.KEY_ALPHA, Prefs.DEFAULT_ALPHA));
+            intent.putExtra(Prefs.EXTRA_BLUR, prefs().getInt(Prefs.KEY_BLUR, Prefs.DEFAULT_BLUR));
+            intent.putExtra(Prefs.EXTRA_NIGHT,
+                    prefs().getBoolean(Prefs.KEY_FORCE_NIGHT, Prefs.DEFAULT_FORCE_NIGHT));
+            intent.putExtra(Prefs.EXTRA_PHRASE_LIMIT,
+                    prefs().getInt(Prefs.KEY_PHRASE_LIMIT, Prefs.DEFAULT_PHRASE_LIMIT));
+            sendBroadcast(intent);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void restartIme() {
         try {
             Intent intent = new Intent(Prefs.ACTION_RESTART);
@@ -241,6 +256,7 @@ public final class MainActivity extends Activity {
         }
         alphaValue.setText(Prefs.DEFAULT_ALPHA + "%");
         blurValue.setText(String.valueOf(Prefs.DEFAULT_BLUR));
+        sendSettings();
         android.widget.Toast.makeText(this, "已恢复默认，重启小布输入法后生效",
                 android.widget.Toast.LENGTH_SHORT).show();
     }
@@ -438,6 +454,7 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
+                sendSettings();
             }
         });
         settingCard.addView(alphaSeek);
@@ -471,14 +488,17 @@ public final class MainActivity extends Activity {
 
             @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
+                sendSettings();
             }
         });
         settingCard.addView(blurSeek);
 
         nightSwitch = switchRow(settingCard, "强制夜间玻璃", "与系统应用里的材质键盘保持一致");
         nightSwitch.setChecked(prefs().getBoolean(Prefs.KEY_FORCE_NIGHT, Prefs.DEFAULT_FORCE_NIGHT));
-        nightSwitch.setOnCheckedChangeListener((buttonView, isChecked) ->
-                saveBoolean(Prefs.KEY_FORCE_NIGHT, isChecked));
+        nightSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            saveBoolean(Prefs.KEY_FORCE_NIGHT, isChecked);
+            sendSettings();
+        });
 
         Switch enabledSwitch = switchRow(settingCard, "启用模块", "关闭后需要重启小布输入法进程");
         enabledSwitch.setChecked(prefs().getBoolean(Prefs.KEY_ENABLED, Prefs.DEFAULT_ENABLED));

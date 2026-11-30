@@ -19,6 +19,12 @@ public final class Prefs {
     public static final String ACTION_PING = "com.dafeiyu.eve.PING";
     public static final String ACTION_PONG = "com.dafeiyu.eve.PONG";
     public static final String ACTION_RESTART = "com.dafeiyu.eve.RESTART";
+    public static final String ACTION_SETTINGS = "com.dafeiyu.eve.SETTINGS";
+    public static final String HOST_PREFS = "feiyu_settings";
+    public static final String EXTRA_ALPHA = "alpha";
+    public static final String EXTRA_BLUR = "blur";
+    public static final String EXTRA_NIGHT = "night";
+    public static final String EXTRA_PHRASE_LIMIT = "phrase_limit";
     public static final String EXTRA_HOOKS = "hooks";
     public static final String EXTRA_TIME = "time";
 
